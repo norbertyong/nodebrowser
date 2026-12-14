@@ -1,0 +1,18 @@
+{
+  "name": "nodebrowser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private shared-hosting remote web reader",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node app.js",
+    "test": "node --test",
+    "check": "node --check app.js && node --check lib/reader.js && node --check public/app.js"
+  },
+  "dependencies": {
+    "ipaddr.js": "^2.2.0",
+    "sanitize-html": "^2.17.0"
+  }
+}
