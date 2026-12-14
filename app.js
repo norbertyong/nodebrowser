@@ -86,9 +86,8 @@ const server=http.createServer(async(req,res)=>{
     if(route!=='/api/browse') return json(res,404,{error:'Route inconnue.'});
     if(!enabled) return json(res,503,{error:'Moteur désactivé : accord de l’hébergeur et configuration requis.'});
     if(!limit('browse-global',40,60000) || !limit('browse:'+sid,20,60000) || active>=2) return json(res,429,{error:'Quota de navigation atteint.'});
-    const data=await body(req);
     active++;
-    try{const result=await readPage(data.url,hosts);return json(res,200,result);}
+    try{const data=await body(req);const result=await readPage(data.url,hosts);return json(res,200,result);}
     catch(err){return json(res,502,{error:err instanceof Error && !err.code ? err.message : 'Site distant indisponible.'});}
     finally{active--;}
   } catch {if(!res.headersSent) json(res,400,{error:'Requête invalide.'});else res.end();}
