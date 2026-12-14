@@ -16,3 +16,10 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
+      - name: Installer integration test
+        run: |
+          set -euo pipefail
+          stage="$(mktemp -d)"
+          trap 'rm -rf -- "$stage"' EXIT
+          cp -R app.js package.json package-lock.json lib public scripts test install.sh "$stage/"
+          (cd "$stage" && bash install.sh https://browser.example.com && sha256sum .env > config.sha256 && bash install.sh && sha256sum -c config.sha256)

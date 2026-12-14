@@ -1,6 +1,6 @@
 {
   "name": "nodebrowser",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Private shared-hosting remote web reader",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node app.js",
     "test": "node --test",
-    "check": "node --check app.js && node --check lib/reader.js && node --check public/app.js"
+    "check": "node --check app.js && node --check lib/reader.js && node --check public/app.js && node --check lib/config.js && node --check scripts/install-config.js && bash -n install.sh"
   },
   "dependencies": {
     "ipaddr.js": "^2.2.0",

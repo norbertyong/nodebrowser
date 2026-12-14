@@ -4,11 +4,12 @@ const crypto=require('node:crypto');
 const fs=require('node:fs');
 const path=require('node:path');
 const {readPage}=require('./lib/reader');
-const origin=process.env.NODEBROWSER_ORIGIN;
-const password=process.env.NODEBROWSER_PASSWORD || '';
-const secret=process.env.NODEBROWSER_SESSION_SECRET || '';
-const enabled=process.env.NODEBROWSER_PROXY_ENABLED==='1';
-const hosts=new Set((process.env.NODEBROWSER_ALLOWED_HOSTS || '').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean));
+const cfg=require('./lib/config').config(__dirname);
+const origin=cfg.NODEBROWSER_ORIGIN;
+const password=cfg.NODEBROWSER_PASSWORD;
+const secret=cfg.NODEBROWSER_SESSION_SECRET;
+const enabled=cfg.NODEBROWSER_PROXY_ENABLED==='1';
+const hosts=new Set(cfg.NODEBROWSER_ALLOWED_HOSTS.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean));
 if(!origin || new URL(origin).origin!==origin || !origin.startsWith('https://') || password.length<16 || secret.length<32 || password===secret) {
   throw Error('Configuration requise : origine HTTPS sans slash final, mot de passe >=16 caractères et secret indépendant >=32 caractères.');
 }

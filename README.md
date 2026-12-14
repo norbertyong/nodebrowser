@@ -1,4 +1,4 @@
-# NodeBrowser — v0.1
+# NodeBrowser — v0.1.1
 
 Navigateur web privé en mode lecture distant, conçu pour o2switch/cPanel. Node.js 22+, HTTP natif, HTML assaini, interface responsive sans framework ni compilation. Aucun Docker, VPS, Chromium, binaire système, base externe ou API payante.
 
@@ -12,7 +12,7 @@ Navigateur web privé en mode lecture distant, conçu pour o2switch/cPanel. Node
 
 ## Déploiement
 
-Voir [docs/DEPLOY-O2SWITCH.md](docs/DEPLOY-O2SWITCH.md). Installer les dépendances avec npm install, puis npm run check et npm test. Le moteur est désactivé par défaut. Ne pas l’activer avant accord explicite de l’hébergeur et validation des tests.
+Après création de l'application cPanel et activation du virtualenv Node.js, extraire le ZIP de release dans le dossier applicatif privé et lancer `bash install.sh https://browser.norbertyong.fr`. Redémarrer dans cPanel. Pour une mise à jour, sauvegarder l'application et .env, extraire la nouvelle archive puis relancer `bash install.sh` : les secrets existants sont conservés. Voir [docs/DEPLOY-O2SWITCH.md](docs/DEPLOY-O2SWITCH.md). Le moteur est désactivé par défaut. Ne pas l’activer avant accord explicite de l’hébergeur et validation des tests.
 
 ## Limites assumées
 

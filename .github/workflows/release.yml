@@ -50,6 +50,14 @@ jobs:
           npm run check
           npm test
           npm audit --omit=dev --audit-level=high
+      - name: Validate installer and preserved configuration
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          stage="$(mktemp -d)"
+          trap 'rm -rf -- "$stage"' EXIT
+          cp -R app.js package.json package-lock.json lib public scripts test install.sh "$stage/"
+          (cd "$stage" && bash install.sh https://browser.example.com && sha256sum .env > config.sha256 && bash install.sh && sha256sum -c config.sha256)
       - name: Package cPanel archive
         if: steps.version.outputs.publish == 'true'
         env:
@@ -58,7 +66,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist/staging
           # Explicit allowlist prevents shipping secrets, development files or .git.
-          cp -R app.js package.json package-lock.json lib public docs README.md SECURITY.md CHANGELOG.md .env.example dist/staging/
+          cp -R app.js package.json package-lock.json lib public docs test scripts install.sh README.md SECURITY.md CHANGELOG.md .env.example dist/staging/
           (cd dist/staging && zip -q -r "../nodebrowser-$TAG-o2switch.zip" .)
           (cd dist && sha256sum "nodebrowser-$TAG-o2switch.zip" > "nodebrowser-$TAG-o2switch.zip.sha256")
       - name: Publish GitHub release

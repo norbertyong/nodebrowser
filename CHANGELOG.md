@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-14
+
+- Installateur SSH/cPanel : vérifications, dépendances, tests, audit et configuration locale privée générée automatiquement.
+- Conservation de .env et des secrets lors des mises à jour ; variables cPanel prioritaires.
+- Tests de permissions et de non-écrasement ; test d'installation répété en CI.
+- ZIP de release incluant install.sh, scripts et tests ; guide de déploiement et de mise à jour.
+
 ## 0.1.0 — 2026-12-14
 
 - Première version du lecteur web privé pour cPanel/o2switch.

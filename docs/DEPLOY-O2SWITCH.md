@@ -1,16 +1,35 @@
-# Déployer sur o2switch sans VPS ni Docker
+# Installation automatique sur o2switch
 
-1. Demander au support une autorisation explicite pour un lecteur HTML distant privé, à faible volume, effectuant des requêtes HTTP(S) sortantes vers une liste de domaines. Garder NODEBROWSER_PROXY_ENABLED=0 en attendant.
-2. Créer le sous-domaine browser.norbertyong.fr dans cPanel et configurer son DNS Cloudflare vers l'hébergement. Activer HTTPS (certificat valide côté origine, mode Full (strict) côté Cloudflare). Ne pas toucher aux MX.
-3. Dans cPanel > Setup Node.js App, sélectionner Node 22 ou plus récent, mode Production, Application root : nodebrowser (hors public_html), URL : le sous-domaine à sa racine, startup file : app.js. Aucun processus permanent ni port entrant supplémentaire.
-4. Copier les fichiers du dépôt dans le dossier application root, via Git cPanel/SSH ou archive. Dépôt privé : utiliser un moyen d'accès Git autorisé, jamais un token dans un fichier versionné.
-5. Activer l'environnement Node.js avec la commande affichée par cPanel. Dans le dossier de l'application : npm install, npm run check, npm test, puis npm audit --omit=dev. Corriger les alertes et versionner le package-lock.json généré avant mise en production.
-6. Dans les variables cPanel, définir NODE_ENV=production, NODEBROWSER_ORIGIN=https://browser.norbertyong.fr, NODEBROWSER_PASSWORD (16 caractères aléatoires minimum), NODEBROWSER_SESSION_SECRET (32 caractères minimum, différent du mot de passe), NODEBROWSER_PROXY_ENABLED=0, NODEBROWSER_ALLOWED_HOSTS=example.com,example.org. Générer chaque secret séparément avec node -e "console.log(require('crypto').randomBytes(32).toString('hex'))". Passenger gère le port ; ne pas forcer PORT si fourni.
-7. Redémarrer via cPanel. Tester /health, la connexion, la déconnexion et le refus de /api/browse lorsque désactivé. Ajouter Cloudflare Access comme seconde barrière, et un rate limit adapté. Vérifier que l'origine n'est pas accessible sans la protection attendue.
-8. Après accord, passer NODEBROWSER_PROXY_ENABLED=1, limiter les hôtes à ceux autorisés, redémarrer. Tester example.com, une URL privée (doit échouer), une redirection vers domaine non autorisé (doit échouer), et les limites de taille/temps. Ne pas mettre * sans validation de l'hébergeur et audit indépendant.
-9. Surveiller CPU/RAM, erreurs Passenger et quotas cPanel. Désactiver le moteur si anomalie. Ne pas utiliser pour des identifiants, données confidentielles ou contournements de restrictions.
+## Prérequis manuels (une seule fois)
 
-Référence officielle : https://faq.o2switch.fr/cpanel/logiciels/hebergement-nodejs-multi-version/
+Demander au support une autorisation explicite pour un lecteur HTML distant privé avec des requêtes HTTP(S) sortantes limitées. Le moteur doit rester désactivé jusque-là.
+
+1. Créer le sous-domaine browser.norbertyong.fr dans cPanel et configurer son DNS Cloudflare. HTTPS côté origine, mode Full (strict) côté Cloudflare. Ne pas modifier les MX.
+2. Setup Node.js App : version 22+, Production, Application root : nodebrowser (dossier privé hors racine web), Application URL : sous-domaine à sa racine, startup file : app.js.
+3. Télécharger le ZIP o2switch et son checksum depuis https://github.com/norbertyong/nodebrowser/releases (connexion GitHub nécessaire, dépôt privé). Vérifier le checksum avec sha256sum -c NOM-DU-ZIP.sha256, puis transférer/extrait le ZIP dans le dossier applicatif. Ne jamais placer le ZIP, .env ni le dossier applicatif dans public_html ou une autre racine documentaire.
+4. Via SSH, copier la commande d'activation de l'environnement virtuel affichée dans cPanel, puis exécuter :
+
+```bash
+cd ~/nodebrowser
+bash install.sh https://browser.norbertyong.fr
+```
+
+Le script vérifie Node/npm, installe les dépendances, vérifie la syntaxe, lance les tests et l'audit npm, crée .env avec des secrets aléatoires (mode 0600). Aucun mot de passe affiché. Consulter NODEBROWSER_PASSWORD dans le fichier .env depuis un terminal privé ou un éditeur sécurisé ; les variables cPanel existantes sont prioritaires. Ne pas coller le fichier dans un ticket ni le partager. Aucun sudo, Docker, VPS ni daemon.
+
+5. Dans cPanel, cliquer Restart. Vérifier /health puis la connexion. Ajouter Cloudflare Access comme seconde barrière et limiter l'accès à l'origine. Vérifier que le fichier .env n'est pas accessible par HTTP. Passenger gère le port.
+6. Après accord de l'hébergeur, modifier explicitement NODEBROWSER_PROXY_ENABLED=1 et NODEBROWSER_ALLOWED_HOSTS (liste exacte des domaines autorisés) dans .env ou les variables cPanel, puis redémarrer. Tester les refus d'URLs privées et redirections non autorisées. Ne pas mettre * sans audit et accord.
+
+## Mise à jour
+
+Arrêter l'application depuis cPanel et sauvegarder le dossier de l'application et .env dans un emplacement privé. Vérifier le checksum de la nouvelle archive. Extraire par-dessus les fichiers de l'application (le ZIP ne contient ni .env ni node_modules). Réactiver le virtualenv, puis exécuter `bash install.sh` sans URL. La configuration existante est conservée. Redémarrer et vérifier /health. Si l'installation échoue, restaurer les fichiers sauvegardés et les dépendances de l'ancienne version, puis redémarrer. Pas de rollback automatique. Ne pas supprimer le lien node_modules géré par CloudLinux.
+
+## Dépannage
+
+- Node trop ancien : sélectionner Node 22+ dans cPanel et activer le virtualenv.
+- EACCES sur .env : vérifier le propriétaire et chmod 600 ; aucun lien symbolique accepté.
+- Audit npm en échec : ne pas redémarrer sur cette version avant analyse.
+- HTTP 503 : le moteur est désactivé par défaut, ou Passenger n'a pas démarré ; vérifier /health et les logs cPanel.
+- Les limites de ressources et le fonctionnement réel de Passenger restent à valider sur le compte o2switch.
+
+Documentation officielle : https://faq.o2switch.fr/cpanel/logiciels/hebergement-nodejs-multi-version/
 Conditions : https://www.o2switch.fr/cgv/
-
-Compatibilité du runtime confirmée par la documentation, mais trafic sortant, limites et comportement Passenger restent à valider sur le compte réel.
