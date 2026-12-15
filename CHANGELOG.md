@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0 — 2026-12-15
+
+### Les sites s’affichent mieux
+- Les scripts des sites (fichiers et scripts dans la page) sont réécrits avant d’être envoyés : un site qui lit `location`, `document.domain`, `window.origin` ou `document.referrer` voit sa vraie adresse ; les scripts « anti-cadre » (`if (top !== self) top.location = …`) ne cassent plus la page ; les `import` de modules, les *import maps* et les *workers* passent par NodeBrowser.
+- **WebSocket** pris en charge (chats, notifications en direct, tableaux de bord), avec les cookies du site.
+- `postMessage` entre cadres et fenêtres fonctionne même quand le site précise l’origine attendue.
+
+### Connexion aux comptes
+- Les fenêtres de connexion (« Se connecter avec… », paiement, 3-D Secure) s’ouvrent dans un onglet relié à la page : `window.opener`, `postMessage` et `window.close()` fonctionnent, puis on revient sur la page d’origine.
+- Les cookies des sites sont **conservés sur le serveur, chiffrés** (AES-256-GCM, fichier `.data/cookies.bin` en 0600) : vous restez connecté à vos sites après un redémarrage, une mise à jour ou une reconnexion à NodeBrowser. Réglages → « Comptes et cookies des sites » pour les effacer.
+- La déconnexion de NodeBrowser est appliquée à tous les workers Passenger.
+
+### Interface
+- Menu ⋮ : nouvel onglet, rouvrir l’onglet fermé, **zoom** (mémorisé par site), plein écran, **rechercher dans la page**, mode lecture, copier l’adresse, favoris, historique, réglages.
+- Barre d’adresse : **suggestions** (historique, favoris, recherche) au clavier ou à la souris, adresse affichée sans `https://`, Alt+Entrée ouvre dans un nouvel onglet.
+- Onglets : jusqu’à 30, **déplaçables** par glisser-déposer, **clic droit** (dupliquer, fermer les autres, fermer à droite…), réouverture des onglets fermés (Alt+Maj+T).
+- Adresse du lien survolé affichée en bas, comme dans les autres navigateurs.
+- **Historique conservé** (1 000 pages, recherche, regroupé par jour) ; la page d’accueil propose les sites les plus visités.
+- Raccourcis aussi actifs quand la page a le focus : Alt+←/→, Alt+T, Alt+Maj+T, Alt+W, Alt+R, Alt+L, Alt+F, Alt+D, Alt+= / Alt+− / Alt+0.
+
+### Corrections
+- Les tunnels WebSocket fermés côté page ne restaient plus ouverts côté serveur.
+
 ## 0.2.0 — 2026-12-15
 
 ### Un vrai navigateur

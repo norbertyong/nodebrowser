@@ -45,6 +45,111 @@
     return remoteOf(w) || null;
   }
 
+  // ---- What page scripts see: the remote address (lib/jsrewrite.js routes
+  // location/top/parent through window.__nb$).
+  function remoteURL() {
+    try { return new URL(remoteOf(location.href) || C.url); } catch (e) { return new URL(C.url); }
+  }
+  function goTo(u, replace) {
+    var w = wrap(String(u));
+    if (replace) location.replace(w); else location.assign(w);
+  }
+  var LOC = {};
+  ['href', 'protocol', 'host', 'hostname', 'port', 'pathname', 'search', 'hash', 'origin'].forEach(function (k) {
+    Object.defineProperty(LOC, k, {
+      enumerable: true,
+      get: function () { return remoteURL()[k]; },
+      set: k === 'origin' ? undefined : function (v) {
+        if (k === 'href') return goTo(v);
+        if (k === 'hash') { location.hash = v; return; }
+        var u = remoteURL();
+        u[k] = v;
+        goTo(u.href);
+      },
+    });
+  });
+  LOC.assign = function (u) { goTo(u); };
+  LOC.replace = function (u) { goTo(u, true); };
+  LOC.reload = function () { location.reload(); };
+  LOC.toString = function () { return remoteURL().href; };
+  LOC.ancestorOrigins = { length: 0, item: function () { return null; }, contains: function () { return false; } };
+  function isWin(o) { try { return o && o.window === o; } catch (e) { return false; } }
+  function isStub(o) { return o && o.__nbStub === true; }
+  var NB = {
+    g: function (o, k) {
+      if (o === null || o === undefined) return undefined;
+      if (k === 'location') return o === window || o === document ? LOC : o.location;
+      if ((k === 'top' || k === 'parent') && o === window) return window; // the page believes it is not framed
+      return o[k];
+    },
+    v: function (k) { return k === 'location' ? LOC : window; },
+    s: function (o, v) {
+      if (o === null || o === undefined || o === window || o === document) LOC.href = v;
+      else o.location = v;
+      return v;
+    },
+    u: function (x, base) {
+      var s = String(x);
+      try {
+        if (/^\/(?!\/)/.test(s)) return FULL + new URL(s, base || remoteBase()).href;
+        if (/^https?:/i.test(s)) return wrap(s);
+      } catch (e) { /* leave */ }
+      return x;
+    },
+    pm: function (o) {
+      var a = Array.prototype.slice.call(arguments, 1);
+      // An opaque origin matches no target origin: deliver to the window, whatever it is.
+      if (a.length >= 2 && (isWin(o) || isStub(o))) {
+        if (typeof a[1] === 'string') a[1] = '*';
+        else if (a[1] && typeof a[1] === 'object' && !Array.isArray(a[1]) && typeof a[1].targetOrigin === 'string') {
+          var opts = {};
+          for (var k in a[1]) opts[k] = a[1][k];
+          opts.targetOrigin = '*';
+          a[1] = opts;
+        }
+      }
+      return o.postMessage.apply(o, a);
+    },
+  };
+  try { Object.defineProperty(window, '__nb$', { value: NB, writable: true, configurable: false, enumerable: false }); } catch (e) { /* already there */ }
+  function getter(obj, prop, get, set) {
+    try { Object.defineProperty(obj, prop, { configurable: true, get: get, set: set || function () {} }); } catch (e) { /* not configurable */ }
+  }
+  getter(document, 'URL', function () { return remoteURL().href; });
+  getter(document, 'documentURI', function () { return remoteURL().href; });
+  getter(document, 'domain', function () { return remoteURL().hostname; });
+  getter(document, 'referrer', function () { return ''; });
+  getter(window, 'origin', function () { return remoteURL().origin; });
+  // Messages between frames of the page come from opaque origins ("null").
+  var originDesc = Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'origin');
+  if (originDesc && originDesc.get) {
+    Object.defineProperty(MessageEvent.prototype, 'origin', {
+      configurable: true, enumerable: originDesc.enumerable,
+      get: function () {
+        var o = originDesc.get.call(this);
+        if (o !== 'null') return o;
+        var src = this.source;
+        if (src === window) return remoteURL().origin;
+        try {
+          var frames = document.querySelectorAll('iframe,frame');
+          for (var i = 0; i < frames.length; i++) {
+            if (frames[i].contentWindow === src) { var r = remoteOf(frames[i].src); return r ? new URL(r).origin : o; }
+          }
+        } catch (e) { /* ignore */ }
+        return o;
+      },
+    });
+  }
+  // Opaque origins have no service workers (reading navigator.serviceWorker throws).
+  var swStub = {
+    controller: null, ready: new Promise(function () {}),
+    register: function () { return Promise.reject(new Error('Service workers indisponibles dans NodeBrowser.')); },
+    getRegistration: function () { return Promise.resolve(undefined); },
+    getRegistrations: function () { return Promise.resolve([]); },
+    addEventListener: function () {}, removeEventListener: function () {}, startMessages: function () {},
+  };
+  getter(navigator, 'serviceWorker', function () { return swStub; });
+
   // ---- Requests made by scripts
   var ofetch = window.fetch;
   if (ofetch) {
@@ -72,6 +177,25 @@
     var OES = window.EventSource;
     window.EventSource = function (url, opts) { return new OES(wrap(url), opts); };
     window.EventSource.prototype = OES.prototype;
+  }
+  if (window.WebSocket) {
+    var OWS = window.WebSocket;
+    var wsWrap = function (url) {
+      try {
+        var a = new URL(String(url), remoteBase().replace(/^http/i, 'ws'));
+        if (a.host === location.host) {
+          if (a.pathname.indexOf(P) === 0) return a.href;
+          a = new URL(a.pathname + a.search, remoteBase().replace(/^http/i, 'ws'));
+        }
+        var href = a.href.replace(/^http/i, 'ws');
+        if (!/^wss?:/i.test(href)) return url;
+        return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + P + href;
+      } catch (e) { return url; }
+    };
+    var WS = function (url, protocols) { return protocols === undefined ? new OWS(wsWrap(url)) : new OWS(wsWrap(url), protocols); };
+    WS.prototype = OWS.prototype;
+    ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { WS[k] = OWS[k]; });
+    window.WebSocket = WS;
   }
   if (window.Worker) {
     var OW = window.Worker;
@@ -181,11 +305,45 @@
       return r;
     };
   })(history.replaceState);
-  window.open = function (url) {
-    var target = url ? absRemote(url) : null;
-    if (target) post({ type: 'open', url: target });
-    return null;
+  // Popups (sign-in windows…): window.open gives a stand-in window; messages
+  // between the page and its popup are relayed by the NodeBrowser window.
+  var popups = {}, popupSeq = 0;
+  function remoteWin(to) {
+    var state = { closed: false };
+    function nav(v) { var u = absRemote(String(v)); if (u) post({ type: 'win', to: to, action: 'go', url: u }); }
+    var loc = { assign: nav, replace: nav, reload: function () {}, toString: function () { return 'about:blank'; } };
+    Object.defineProperty(loc, 'href', { get: function () { return 'about:blank'; }, set: nav });
+    var w = {
+      __nbStub: true,
+      postMessage: function (data) { post({ type: 'relay', to: to, data: data }); },
+      close: function () { post({ type: 'win', to: to, action: 'close' }); },
+      focus: function () { post({ type: 'win', to: to, action: 'focus' }); },
+      blur: function () {},
+      _state: state,
+    };
+    Object.defineProperty(w, 'closed', { get: function () { return state.closed; } });
+    Object.defineProperty(w, 'location', { get: function () { return loc; }, set: nav });
+    w.window = w; w.self = w; w.opener = null;
+    return w;
+  }
+  var realName = '';
+  try { realName = String(window.name || ''); } catch (e) { /* ignore */ }
+  if (realName.indexOf('__nbpopup:') === 0) {
+    var winName = realName.slice(10);
+    var openerWin = remoteWin('opener');
+    getter(window, 'opener', function () { return openerWin; });
+    getter(window, 'name', function () { return winName; }, function (v) { winName = String(v); });
+  }
+  window.open = function (url, name) {
+    var n = name === undefined || name === null ? '' : String(name);
+    var target = url ? absRemote(String(url)) : null;
+    if (/^_(self|top|parent)$/i.test(n)) { if (target) post({ type: 'go', url: target }); return window; }
+    var id = ++popupSeq;
+    popups[id] = remoteWin(id);
+    post({ type: 'open', url: target || '', popup: id, name: n.slice(0, 200) });
+    return popups[id];
   };
+  window.close = function () { post({ type: 'close' }); };
   function linkOf(e) {
     var el = e.target;
     while (el && el.nodeType === 1 && !(el.tagName === 'A' || el.tagName === 'AREA')) el = el.parentNode;
@@ -210,10 +368,40 @@
     var target = absRemote(a.getAttribute('href'));
     if (target) { e.preventDefault(); post({ type: 'open', url: target }); }
   }, false);
+  // Commands from the NodeBrowser window (never shown to page scripts).
   window.addEventListener('message', function (e) {
     if (e.source !== parent || !e.data || e.data.nb !== 1) return;
-    if (e.data.cmd === 'find' && window.find) window.find(String(e.data.text || ''), false, !!e.data.back, true);
-  });
+    e.stopImmediatePropagation();
+    var d = e.data;
+    if (d.cmd === 'find' && window.find) {
+      var ok = String(d.text || '') !== '' && window.find(String(d.text), false, !!d.back, true);
+      post({ type: 'found', ok: !!ok });
+    } else if (d.cmd === 'zoom') {
+      var z = Number(d.zoom) || 1;
+      document.documentElement.style.zoom = z === 1 ? '' : String(z);
+    } else if (d.cmd === 'relay') {
+      var source = d.from === 'opener' ? window.opener : (popups[d.from] || (popups[d.from] = remoteWin(d.from)));
+      var ev = new MessageEvent('message', { data: d.data, origin: String(d.origin || '') });
+      try { Object.defineProperty(ev, 'source', { value: source }); } catch (err) { /* ignore */ }
+      window.dispatchEvent(ev);
+    } else if (d.cmd === 'closed' && popups[d.ref]) popups[d.ref]._state.closed = true;
+  }, true);
+  // Browser shortcuts still work when the page has the focus.
+  var KEYS = { ArrowLeft: 1, ArrowRight: 1, KeyT: 1, KeyW: 1, KeyR: 1, KeyL: 1, KeyF: 1, KeyD: 1, Equal: 1, Minus: 1, Digit0: 1, NumpadAdd: 1, NumpadSubtract: 1 };
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && KEYS[e.code]) {
+      e.preventDefault();
+      post({ type: 'key', code: e.code, shift: e.shiftKey });
+    }
+  }, true);
+  // Address of the link under the pointer (shown at the bottom, like a browser).
+  var hovered = '';
+  function hover(u) { if (u !== hovered) { hovered = u; post({ type: 'hover', url: u }); } }
+  document.addEventListener('mouseover', function (e) {
+    var a = linkOf(e);
+    hover(a ? absRemote(a.getAttribute('href')) || '' : '');
+  }, true);
+  document.documentElement.addEventListener('mouseleave', function () { hover(''); });
   window.addEventListener('pagehide', function () { post({ type: 'leave' }); });
 
   function icon() {
