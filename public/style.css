@@ -160,6 +160,41 @@ details pre { white-space: pre-wrap; font-size: 12px; color: var(--muted); max-h
 .pill.off { background: #3a2a10; color: var(--warn); }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 10px; background: #000d; color: #fff; box-shadow: 0 10px 30px #0006; }
 
+/* Omnibox suggestions, menus, find bar, link status */
+.omnibox { position: relative; }
+.zoom-badge { border: 0; border-radius: 10px; padding: 2px 8px; background: var(--chrome-2); color: var(--muted); font-size: 12px; cursor: pointer; flex: none; }
+.zoom-badge:hover { color: var(--text); }
+.suggest { position: absolute; left: -1px; right: -1px; top: calc(100% + 4px); z-index: 25; padding: 6px; border-radius: 14px; background: var(--chrome); border: 1px solid var(--line); box-shadow: 0 20px 50px #0008; }
+.sug { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.sug svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.sug .t { overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
+.sug .u { overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12.5px; }
+.sug:hover, .sug.sel { background: var(--tab-active); }
+.menu-pop { position: absolute; right: 8px; top: calc(100% - 6px); z-index: 25; min-width: 270px; padding: 6px; border-radius: 12px; background: var(--chrome); border: 1px solid var(--line); box-shadow: 0 20px 50px #0008; }
+.menu-pop > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.menu-pop > button:hover:not(:disabled) { background: var(--chrome-2); }
+.menu-pop > button:disabled { opacity: .4; cursor: default; }
+.menu-pop svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.menu-pop kbd { margin-left: auto; font: 11.5px system-ui, sans-serif; color: var(--muted); }
+.menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+.menu-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 4px 4px 10px; }
+.menu-row > span:first-child { display: flex; align-items: center; gap: 10px; }
+.zoom-ctl { display: flex; align-items: center; gap: 2px; }
+.zoom-ctl button { width: 30px; height: 30px; border: 0; border-radius: 7px; background: var(--chrome-2); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.zoom-ctl button:hover:not(:disabled) { background: var(--tab-active); }
+.zoom-ctl button:disabled { opacity: .4; }
+.zoom-ctl output { min-width: 52px; text-align: center; font-size: 13px; }
+.ctx { position: fixed; right: auto; top: 0; min-width: 230px; }
+.findbar { position: absolute; right: 14px; top: calc(100% + 6px); z-index: 24; display: flex; align-items: center; gap: 2px; padding: 5px 6px 5px 10px; border-radius: 12px; background: var(--chrome); border: 1px solid var(--line); box-shadow: 0 16px 40px #0007; }
+.findbar input { width: 220px; border: 0; background: transparent; color: var(--text); outline: none; padding: 4px 0; }
+.findbar input.miss { color: var(--danger); }
+.status { position: absolute; left: 0; bottom: 0; z-index: 5; max-width: min(70%, 640px); padding: 3px 10px; border-radius: 0 8px 0 0; background: var(--chrome); color: var(--muted); border: 1px solid var(--line); border-left: 0; border-bottom: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.filter { width: 100%; padding: 8px 10px; margin-bottom: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+.day { padding: 12px 8px 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: capitalize; }
+.tab.dragging { opacity: .5; }
+.blank { height: 100%; background: #fff; }
+body.fullscreen .views { background: #000; }
+
 @media (max-width: 640px) {
   .hide-sm { display: none; }
   .tab { min-width: 96px; }
@@ -167,4 +202,7 @@ details pre { white-space: pre-wrap; font-size: 12px; color: var(--muted); max-h
   .omnibox { margin: 0 2px; }
   .icon-btn { width: 32px; height: 32px; }
   .start { padding-top: 8vh; }
+  .findbar input { width: 140px; }
+  .menu-pop { right: 4px; left: 4px; min-width: 0; }
+  .ctx { left: auto; right: auto; }
 }

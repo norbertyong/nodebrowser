@@ -26,6 +26,15 @@
   <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.7 3.6 5.7 3.6 9s-1.1 6.3-3.6 9c-2.5-2.7-3.6-5.7-3.6-9S9.5 5.7 12 3z"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20"/></symbol>
   <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><path d="M12 5.5h.01M12 12h.01M12 18.5h.01" stroke-width="3.2"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 8h11v12H8zM5 16V4h11"/></symbol>
 </svg>
 
 <main id="login" class="login" hidden>
@@ -46,7 +55,7 @@
   <header class="chrome">
     <div class="tabstrip">
       <div id="tabs" class="tabs" role="tablist" aria-label="Onglets"></div>
-      <button id="new-tab" class="icon-btn" title="Nouvel onglet (Alt+T)" aria-label="Nouvel onglet"><svg><use href="#i-plus"/></svg></button>
+      <button id="new-tab" class="icon-btn new-tab" title="Nouvel onglet (Alt+T)" aria-label="Nouvel onglet"><svg><use href="#i-plus"/></svg></button>
     </div>
     <div class="toolbar">
       <button id="back" class="icon-btn" title="Précédent (Alt+←)" aria-label="Précédent"><svg><use href="#i-back"/></svg></button>
@@ -56,16 +65,40 @@
       <form id="address-form" class="omnibox">
         <svg id="secure" class="omni-icon"><use href="#i-search"/></svg>
         <label class="sr" for="address">Adresse ou recherche</label>
-        <input id="address" type="text" inputmode="url" placeholder="Rechercher ou saisir une adresse" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <input id="address" type="text" inputmode="url" placeholder="Rechercher ou saisir une adresse" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false">
+        <button id="zoom-badge" type="button" class="zoom-badge" title="Réinitialiser le zoom" hidden></button>
         <button id="bookmark" type="button" class="icon-btn small" title="Ajouter aux favoris" aria-label="Favori"><svg><use href="#i-star"/></svg></button>
+        <div id="suggest" class="suggest" role="listbox" hidden></div>
       </form>
       <button id="reader" class="icon-btn" title="Mode lecture" aria-label="Mode lecture" aria-pressed="false"><svg><use href="#i-book"/></svg></button>
-      <button id="menu" class="icon-btn" title="Menu" aria-label="Menu"><svg><use href="#i-menu"/></svg><span id="badge" class="badge" hidden></span></button>
+      <button id="menu" class="icon-btn" title="Menu" aria-label="Menu" aria-haspopup="menu"><svg><use href="#i-dots"/></svg><span id="badge" class="badge" hidden></span></button>
+    </div>
+    <div id="menu-pop" class="menu-pop" role="menu" hidden>
+      <button data-act="new-tab" role="menuitem"><svg><use href="#i-plus"/></svg>Nouvel onglet<kbd>Alt+T</kbd></button>
+      <button data-act="reopen" role="menuitem"><svg><use href="#i-undo"/></svg>Rouvrir l’onglet fermé<kbd>Alt+Maj+T</kbd></button>
+      <hr>
+      <div class="menu-row"><span><svg><use href="#i-search"/></svg>Zoom</span>
+        <span class="zoom-ctl"><button data-act="zoom-out" aria-label="Zoom arrière" title="Alt+−"><svg><use href="#i-minus"/></svg></button><output id="zoom-level">100 %</output><button data-act="zoom-in" aria-label="Zoom avant" title="Alt+="><svg><use href="#i-plus"/></svg></button><button data-act="fullscreen" aria-label="Plein écran" title="Plein écran"><svg><use href="#i-full"/></svg></button></span></div>
+      <button data-act="find" role="menuitem"><svg><use href="#i-search"/></svg>Rechercher dans la page<kbd>Alt+F</kbd></button>
+      <button data-act="reader" role="menuitem"><svg><use href="#i-book"/></svg>Mode lecture</button>
+      <button data-act="copy" role="menuitem"><svg><use href="#i-copy"/></svg>Copier l’adresse</button>
+      <button data-act="bookmark" role="menuitem"><svg><use href="#i-star"/></svg>Ajouter aux favoris<kbd>Alt+D</kbd></button>
+      <hr>
+      <button data-act="bookmarks" role="menuitem"><svg><use href="#i-star"/></svg>Favoris</button>
+      <button data-act="history" role="menuitem"><svg><use href="#i-history"/></svg>Historique</button>
+      <button data-act="settings" role="menuitem"><svg><use href="#i-gear"/></svg>Réglages<span id="badge3" class="dot" hidden></span></button>
+    </div>
+    <div id="ctx" class="menu-pop ctx" role="menu" hidden></div>
+    <div id="findbar" class="findbar" hidden>
+      <input id="find-input" type="search" placeholder="Rechercher dans la page" aria-label="Rechercher dans la page" autocomplete="off">
+      <button id="find-prev" class="icon-btn small" aria-label="Précédent" title="Précédent (Maj+Entrée)"><svg><use href="#i-up"/></svg></button>
+      <button id="find-next" class="icon-btn small" aria-label="Suivant" title="Suivant (Entrée)"><svg><use href="#i-down"/></svg></button>
+      <button id="find-close" class="icon-btn small" aria-label="Fermer" title="Fermer (Échap)"><svg><use href="#i-close"/></svg></button>
     </div>
     <nav id="bookmarks-bar" class="bookmarks-bar" aria-label="Favoris" hidden></nav>
     <div id="progress" class="progress" hidden></div>
   </header>
-  <section id="views" class="views"></section>
+  <section id="views" class="views"><div id="status" class="status" hidden></div></section>
 
   <aside id="panel" class="panel" hidden aria-label="Menu">
     <div class="panel-head">
@@ -78,6 +111,7 @@
     </div>
     <div class="pane" data-pane="bookmarks"><div id="bookmark-list" class="list"></div></div>
     <div class="pane" data-pane="history" hidden>
+      <input id="history-filter" class="filter" type="search" placeholder="Rechercher dans l’historique" aria-label="Rechercher dans l’historique">
       <div id="history-list" class="list"></div>
       <button id="clear-history" class="btn">Effacer l’historique</button>
     </div>
@@ -118,6 +152,12 @@
         <p id="update-msg" class="muted small"></p>
         <ol id="update-steps" class="steps"></ol>
         <details id="update-notes-box" hidden><summary>Notes de version</summary><pre id="update-notes"></pre></details>
+      </section>
+      <section class="card">
+        <h3>Comptes et cookies des sites</h3>
+        <p id="cookie-stats" class="muted"></p>
+        <p class="muted small">Les connexions aux sites sont gardées sur votre serveur (chiffrées), même après une déconnexion de NodeBrowser ou un redémarrage.</p>
+        <div class="row"><button id="clear-cookies" class="btn">Effacer les cookies des sites</button></div>
       </section>
       <section class="card">
         <h3>Données</h3>

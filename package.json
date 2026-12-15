@@ -1,6 +1,6 @@
 {
   "name": "nodebrowser",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Navigateur web privé pour hébergement mutualisé (cPanel/o2switch)",
   "engines": {
@@ -12,6 +12,7 @@
     "check": "for f in app.js lib/*.js lib/update/*.js public/app.js public/shim.js scripts/*.js; do node --check \"$f\" || exit 1; done && bash -n install.sh"
   },
   "dependencies": {
+    "acorn": "^8.19.2",
     "entities": "^8.0.0",
     "htmlparser2": "^12.0.0",
     "ipaddr.js": "^2.2.0",

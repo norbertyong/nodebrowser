@@ -35,6 +35,14 @@ function upstreamServer() {
       res.writeHead(200, { 'Content-Type': 'text/html' });
       return res.end(Buffer.from('<html><head><meta charset="iso-8859-1"></head><body>café</body></html>', 'latin1'));
     }
+    if (u.pathname === '/app.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'public, max-age=60', ETag: '"v1"' });
+      return res.end('if (top !== self) top.location = self.location; import("/mod.js"); var p = location.pathname;');
+    }
+    if (u.pathname === '/inline') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end('<html><head><script>if (window.top != window) window.top.location.href = "/x";</script><script type="importmap">{"imports":{"lib":"/lib.js"}}</script></head><body onload="parent.postMessage(1, \'https://a.example\')"></body></html>');
+    }
     if (u.pathname === '/img.png') {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=60' });
       return res.end(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
@@ -43,13 +51,28 @@ function upstreamServer() {
   });
 }
 
-async function setup(t, { resolvePublic = async () => '127.0.0.1', root = ROOT, extraEnv = {} } = {}) {
+function tempRoot(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nodebrowser-app-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.symlinkSync(path.join(ROOT, 'public'), path.join(root, 'public'));
+  fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(root, 'package.json'));
+  return root;
+}
+
+async function setup(t, { resolvePublic = async () => '127.0.0.1', root = tempRoot(t), extraEnv = {} } = {}) {
   const upstream = upstreamServer();
   const upPort = await listen(upstream);
   const env = { NODEBROWSER_ORIGIN: ORIGIN, NODEBROWSER_PASSWORD: PASSWORD, NODEBROWSER_SESSION_SECRET: 'x'.repeat(40), NODEBROWSER_PROXY_ENABLED: '1', NODEBROWSER_ALLOWED_HOSTS: 'www.demo-site.com', ...extraEnv };
   for (const k of Object.keys(extraEnv)) if (extraEnv[k] === undefined) delete env[k];
   const app = createApp({ root, env, engineOptions: { resolvePublic, ports: [upPort] } });
   const server = http.createServer(app.handler);
+  server.on('upgrade', app.upgrade);
+  upstream.on('upgrade', (req, socket) => {
+    const accept = require('node:crypto').createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\nX-Seen-Cookie: ' + (req.headers.cookie || '-') + '\r\nX-Seen-Origin: ' + (req.headers.origin || '-') + '\r\nSet-Cookie: ws=1; Path=/\r\n\r\n');
+    socket.on('data', (d) => socket.write(d));
+    socket.on('error', () => {});
+  });
   const port = await listen(server);
   t.after(() => { server.close(); upstream.close(); app.engine.close(); server.closeAllConnections(); upstream.closeAllConnections(); });
   const base = 'http://127.0.0.1:' + port;
@@ -58,7 +81,7 @@ async function setup(t, { resolvePublic = async () => '127.0.0.1', root = ROOT, 
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const info = await login.json();
   const site = 'http://www.demo-site.com:' + upPort;
-  return { base, cookie, key: info.key, site, p: (u) => base + '/p/' + info.key + '/' + u };
+  return { base, cookie, key: info.key, site, port, upPort, app, root, p: (u) => base + '/p/' + info.key + '/' + u };
 }
 
 test('login is required and proxy key is checked', async (t) => {
@@ -161,4 +184,82 @@ test('engine can be switched from the settings (written to .env)', async (t) => 
   assert.match(fs.readFileSync(path.join(root, '.env'), 'utf8'), /^NODEBROWSER_ALLOWED_HOSTS=\*$[\s\S]*^NODEBROWSER_PROXY_ENABLED=1$/m);
   assert.equal(fs.statSync(path.join(root, '.env')).mode & 0o777, 0o600);
   assert.match(fs.readFileSync(path.join(root, '.env'), 'utf8'), new RegExp('NODEBROWSER_PASSWORD=' + password));
+});
+
+test('scripts are rewritten: frame-busting, location and dynamic imports', async (t) => {
+  const { p, site, cookie, key } = await setup(t);
+  const r = await fetch(p(site + '/app.js'), { headers: { cookie } });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /^text\/javascript/);
+  assert.equal(r.headers.get('etag'), '"v1"');
+  assert.match(r.headers.get('cache-control'), /private/);
+  const js = await r.text();
+  assert.match(js, /__nb\$\.v\("top"\)/);
+  assert.match(js, /__nb\$\.s\(/);
+  assert.match(js, new RegExp('import\\("/p/' + key + '/' + site.replace(/[.]/g, '\\.') + '/mod\\.js"\\)'));
+  assert.doesNotMatch(js, /var p = location\.pathname/);
+  new Function(js.replace(/\bimport\(/g, 'Promise.resolve(')); // still valid JavaScript
+  const w = await fetch(p(site + '/app.js'), { headers: { cookie, 'sec-fetch-dest': 'worker' } }).then((x) => x.text());
+  assert.match(w, /importScripts/);
+});
+
+test('inline scripts, import maps and handlers are rewritten', async (t) => {
+  const { p, site, cookie, key } = await setup(t);
+  const html = await fetch(p(site + '/inline'), { headers: { cookie } }).then((r) => r.text());
+  assert.match(html, /__nb\$\.g\(\(window\),"top"\)/);
+  assert.match(html, new RegExp('"lib":"/p/' + key + '/' + site.replace(/[.]/g, '\\.') + '/lib\\.js"'));
+  assert.match(html, /onload="[^"]*__nb\$\.pm\(/);
+});
+
+test('WebSocket connections are tunnelled with the site cookies', async (t) => {
+  const { p, site, cookie, port, key } = await setup(t);
+  await fetch(p(site + '/'), { headers: { cookie } }).then((r) => r.text()); // stores session=abc
+  const net = require('node:net');
+  const talk = (pathname) => new Promise((resolve, reject) => {
+    const s = net.connect(port, '127.0.0.1');
+    let buf = '';
+    s.on('data', (d) => {
+      buf += d;
+      if (/^HTTP\/1\.1 101/.test(buf) && buf.includes('\r\n\r\n') && !buf.endsWith('ping')) s.write('ping');
+      if (buf.endsWith('ping') || /^HTTP\/1\.1 [45]/.test(buf)) { s.destroy(); resolve(buf); }
+    });
+    s.on('error', reject);
+    s.write('GET ' + pathname + ' HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n');
+  });
+  const ws = site.replace('http:', 'ws:');
+  const ok = await talk('/p/' + key + '/' + ws + '/sock');
+  assert.match(ok, /^HTTP\/1\.1 101/);
+  assert.match(ok, /Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK\+xOo=/);
+  assert.match(ok, /X-Seen-Cookie: [^\r]*session=abc/);
+  assert.match(ok, new RegExp('X-Seen-Origin: ' + site.replace(/[.]/g, '\\.')));
+  assert.doesNotMatch(ok, /Set-Cookie/i);
+  assert.ok(ok.endsWith('ping'));
+  assert.match(await talk('/p/' + 'f'.repeat(48) + '.1234567890.' + 'a'.repeat(40) + '/' + ws + '/sock'), /^HTTP\/1\.1 401/);
+  assert.match(await talk('/p/' + key + '/ws://127.0.0.1:' + port + '/sock'), /^HTTP\/1\.1 403/);
+});
+
+test('site cookies persist encrypted across restarts; logouts reach every worker', async (t) => {
+  const { p, site, cookie, root, app, base } = await setup(t);
+  await fetch(p(site + '/'), { headers: { cookie } }).then((r) => r.text());
+  app.flush();
+  const file = path.join(root, '.data', 'cookies.bin');
+  assert.ok(fs.existsSync(file));
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.ok(!fs.readFileSync(file).includes('abc'));
+  const env = { NODEBROWSER_ORIGIN: ORIGIN, NODEBROWSER_PASSWORD: PASSWORD, NODEBROWSER_SESSION_SECRET: 'x'.repeat(40), NODEBROWSER_PROXY_ENABLED: '1', NODEBROWSER_ALLOWED_HOSTS: 'www.demo-site.com' };
+  const other = createApp({ root, env, engineOptions: { ports: [] } });
+  t.after(() => other.engine.close());
+  const server2 = http.createServer(other.handler);
+  const port2 = await listen(server2);
+  t.after(() => { server2.close(); server2.closeAllConnections(); });
+  const base2 = 'http://127.0.0.1:' + port2;
+  const s = await fetch(base2 + '/api/settings', { headers: { cookie } }).then((r) => r.json());
+  assert.ok(s.cookies.cookies >= 2);
+  await fetch(base + '/api/logout', { method: 'POST', headers: { cookie, Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{}' });
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.equal((await fetch(base2 + '/api/settings', { headers: { cookie } })).status, 401);
+  const login = await fetch(base2 + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: JSON.stringify({ password: PASSWORD }) });
+  const c2 = login.headers.get('set-cookie').split(';')[0];
+  const cleared = await fetch(base2 + '/api/cookies/clear', { method: 'POST', headers: { cookie: c2, Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.json());
+  assert.equal(cleared.cookies.cookies, 0);
 });
