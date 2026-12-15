@@ -1,6 +1,6 @@
 {
   "name": "nodebrowser",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Navigateur web privé pour hébergement mutualisé (cPanel/o2switch)",
   "engines": {

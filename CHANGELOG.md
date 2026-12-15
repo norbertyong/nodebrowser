@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — 2026-12-15
+
+### Corrections
+- Les en-têtes propres à un site (par exemple `X-Chatnet`, `X-Total-Count`, `X-Request-Id`) sont maintenant transmis à ses scripts. Avant, seule une courte liste d’en-têtes standards passait, et une application qui vérifie ses propres en-têtes affichait « Réponse inattendue du serveur » (c’était le cas de Chatnet).
+- Les en-têtes qui agiraient sur NodeBrowser lui-même ou qui contiennent des adresses restent filtrés : `Clear-Site-Data`, `Strict-Transport-Security`, `Link`, `Refresh`, CSP, `X-Frame-Options`, CORS, etc.
+- Les flux en direct (`EventSource`) qui restent silencieux plus de 30 s ne sont plus coupés.
+- Suppression d’un avertissement inutile dans la console.
+
 ## 0.3.0 — 2026-12-15
 
 ### Les sites s’affichent mieux

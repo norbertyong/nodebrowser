@@ -217,7 +217,6 @@ function ensureFrame(t) {
   const f = el('iframe', {
     sandbox: 'allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock allow-presentation',
     allow: 'fullscreen; autoplay; clipboard-write; picture-in-picture; encrypted-media', referrerpolicy: 'no-referrer', title: 'Page web',
-    allowfullscreen: true,
   });
   // A popup keeps this name across its pages: the page script then sees window.opener.
   if (t.popup) f.name = '__nbpopup:' + (t.name || '');
