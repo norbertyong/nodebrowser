@@ -1,25 +1,48 @@
-# NodeBrowser — v0.1.1
+# NodeBrowser — v0.2.0
 
-Navigateur web privé en mode lecture distant, conçu pour o2switch/cPanel. Node.js 22+, HTTP natif, HTML assaini, interface responsive sans framework ni compilation. Aucun Docker, VPS, Chromium, binaire système, base externe ou API payante.
+Navigateur web privé hébergé sur votre propre serveur o2switch/cPanel. Vous ouvrez NodeBrowser dans votre navigateur habituel (ordinateur ou mobile) et vous naviguez sur le web : les pages sont chargées par votre serveur, puis affichées dans un onglet isolé. Node.js 22+, HTTP natif, sans framework ni compilation. Aucun Docker, VPS, Chromium, binaire système, base externe ou API payante.
 
 ## Fonctionnalités
 
-- Barre d’adresse HTTP(S), onglets (8), précédent/suivant, actualisation, favoris locaux et historique en mémoire.
-- Authentification privée par mot de passe, cookie signé, HttpOnly/Secure/SameSite Strict.
-- Navigation distante GET uniquement, filtrage HTML, liens relatifs réécrits, aucune ressource distante exécutée.
-- Protection SSRF : domaines exacts autorisés, IPv4 publics uniquement, résolution DNS et adresse épinglée, validation de chaque redirection, ports standards, pas de credentials URL.
-- Limites par processus : 2 lectures simultanées, 20/min/session, 40/min global, 1 Mio par page, 3 redirections, budget 10 secondes.
+- **Navigation complète** : mise en page, CSS, images, polices, vidéos, JavaScript, formulaires (recherche, connexion aux sites, envoi de fichiers), redirections, téléchargements.
+- **Comme un navigateur** : barre d’adresse avec recherche (DuckDuckGo, Google, Bing, Qwant, Startpage, Brave), 12 onglets avec titre et icône, précédent/suivant/actualiser, favoris et barre de favoris, historique de session, onglets restaurés après rechargement, liens `target="_blank"` et clic molette dans un nouvel onglet, raccourcis (Alt+← / Alt+→ / Alt+T / Alt+W / Alt+R / Alt+L), interface responsive, installable comme application (manifeste).
+- **Mode lecture** par onglet : texte simplifié et images, sans aucun script.
+- **Mise à jour depuis l’interface** : Réglages → Mises à jour, en un clic ou automatiquement (option), avec vérification SHA-256, sauvegarde et retour arrière automatique.
+- **Sécurité** : mot de passe, cookie signé HttpOnly/Secure/SameSite Strict révoqué à la déconnexion ; chaque page distante s’exécute dans un cadre *sandbox* à origine opaque (en-tête CSP `sandbox` aussi, même si l’adresse est ouverte directement) : elle ne peut ni lire NodeBrowser, ni utiliser votre session ; les cookies des sites restent côté serveur.
+- **Protection SSRF** : liste de domaines autorisés (`*`, `exemple.fr`, `*.exemple.fr`), IPv4 publiques uniquement, résolution DNS vérifiée et épinglée à chaque connexion, chaque redirection validée, ports 80/443, pas d’identifiants dans les URLs.
 
-## Déploiement
+## Installation
 
-Après création de l'application cPanel et activation du virtualenv Node.js, extraire le ZIP de release dans le dossier applicatif privé et lancer `bash install.sh https://browser.norbertyong.fr`. Redémarrer dans cPanel. Pour une mise à jour, sauvegarder l'application et .env, extraire la nouvelle archive puis relancer `bash install.sh` : les secrets existants sont conservés. Voir [docs/DEPLOY-O2SWITCH.md](docs/DEPLOY-O2SWITCH.md). Le moteur est désactivé par défaut. Ne pas l’activer avant accord explicite de l’hébergeur et validation des tests.
+Après création de l’application cPanel (Setup Node.js App) et activation de son environnement Node.js, extraire le ZIP de release dans le dossier applicatif privé et lancer `bash install.sh https://browser.norbertyong.fr`, puis Restart dans cPanel. Voir [docs/DEPLOY-O2SWITCH.md](docs/DEPLOY-O2SWITCH.md).
 
-## Limites assumées
+Le moteur est désactivé sur une nouvelle installation. Après connexion : ☰ → Réglages → Moteur NodeBrowser → **Activer** (liste de domaines `*` par défaut, modifiable). Vérifiez que cet usage est conforme aux conditions de votre hébergeur.
 
-Ce n’est pas Chrome : aucun JavaScript distant, iframe, image, CSS du site, authentification distante, envoi de formulaire, cookie distant, vidéo, WebGL, téléchargement ou API de streaming. Le rendu HTML est simplifié et certains sites n’afficheront aucun contenu utile. UTF-8 uniquement ; IPv6-only non supporté. Pas d’anonymat garanti. Les URLs consultées peuvent contenir des informations privées : ne pas saisir de secrets dans les adresses. Historique en RAM côté interface, favoris persistés dans le navigateur local, effaçables ; le serveur n’enregistre pas volontairement l’historique, mais les infrastructures peuvent journaliser les requêtes. Les limites sont par worker Passenger, pas distribuées. La déconnexion retire le cookie local, mais un jeton volé reste valable jusqu’à expiration (8 h) ou rotation du secret. Cette version est expérimentale et non auditée.
+## Mise à jour
+
+Depuis la v0.2.0 : ☰ → Réglages → **Mises à jour** → « Mettre à jour vers vX.Y.Z », ou cochez **Mise à jour automatique** (vérification toutes les 6 h ; la nouvelle version s’installe d’elle-même). Le fichier `.env`, `node_modules/` et vos réglages ne sont jamais touchés. Une pastille verte sur le bouton ☰ signale une nouvelle version.
+
+Depuis la v0.1.x, la mise à jour vers la v0.2.0 se fait une dernière fois à la main (voir le guide de déploiement).
+
+Le dépôt est public : aucun jeton n’est nécessaire. S’il devient privé, définir `NODEBROWSER_UPDATE_TOKEN` (jeton GitHub en lecture seule « Contents: Read-only ») dans les variables de l’application cPanel.
+
+## Limites
+
+- Ce n’est pas Chromium : la page est réécrite pour passer par votre serveur. La plupart des sites fonctionnent, mais certains sites très dynamiques peuvent mal s’afficher (WebSocket, Service Workers, `window.open` vers une fenêtre nommée, connexions « Se connecter avec Google » en popup, sites qui détectent les proxys ou exigent un captcha depuis les IP d’hébergeurs).
+- Sites en IPv6 uniquement non pris en charge. Pages HTML/CSS jusqu’à 8 Mio, fichiers jusqu’à 512 Mio, envois jusqu’à 16 Mio.
+- Les sites voient l’adresse IP de votre serveur, pas la vôtre, mais l’anonymat n’est pas garanti. Les infrastructures (hébergeur, Cloudflare) peuvent journaliser les requêtes.
+- Historique en mémoire (perdu à la fermeture), favoris dans le stockage local du navigateur. Cookies des sites en mémoire du serveur, par session (perdus au redémarrage). Quotas et révocations par worker Passenger.
+- Version expérimentale, non auditée.
+
+## Développement
+
+```bash
+npm ci
+npm run check
+npm test
+```
+
+Architecture : `app.js` (point d’entrée Passenger + retour arrière), `lib/server.js` (routes, sessions, quotas), `lib/engine.js` (moteur de navigation), `lib/rewrite.js` (réécriture HTML/CSS), `public/shim.js` (script injecté dans les pages), `lib/net.js` (protection SSRF), `lib/cookies.js`, `lib/reader.js` (mode lecture), `lib/update/` (mise à jour), `public/` (interface).
 
 ## Roadmap
 
-0.2 : tests sur o2switch et audit sécurité, verrouillage des dépendances, quotas partagés et sessions révocables.
-0.3 : étude des médias via proxy sécurisé et isolé, stockage optionnel, ergonomie.
-Chromium : hors périmètre, pas prévu sur mutualisé sans autorisation et preuve de faisabilité.
+0.3 : WebSocket via le moteur, mémorisation optionnelle de l’historique, recherche dans la page, zoom.

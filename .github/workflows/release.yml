@@ -42,11 +42,7 @@ jobs:
       - name: Install and verify
         if: steps.version.outputs.publish == 'true'
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci --ignore-scripts
-          else
-            npm install --ignore-scripts
-          fi
+          npm ci --ignore-scripts
           npm run check
           npm test
           npm audit --omit=dev --audit-level=high
@@ -58,7 +54,7 @@ jobs:
           trap 'rm -rf -- "$stage"' EXIT
           cp -R app.js package.json package-lock.json lib public scripts test install.sh "$stage/"
           (cd "$stage" && bash install.sh https://browser.example.com && sha256sum .env > config.sha256 && bash install.sh && sha256sum -c config.sha256)
-      - name: Package cPanel archive
+      - name: Package cPanel archives
         if: steps.version.outputs.publish == 'true'
         env:
           TAG: ${{ steps.version.outputs.tag }}
@@ -68,7 +64,15 @@ jobs:
           # Explicit allowlist prevents shipping secrets, development files or .git.
           cp -R app.js package.json package-lock.json lib public docs test scripts install.sh README.md SECURITY.md CHANGELOG.md .env.example dist/staging/
           (cd dist/staging && zip -q -r "../nodebrowser-$TAG-o2switch.zip" .)
-          (cd dist && sha256sum "nodebrowser-$TAG-o2switch.zip" > "nodebrowser-$TAG-o2switch.zip.sha256")
+          # Archive used by the in-app updater (Réglages > Mises à jour): prefix nodebrowser/.
+          git archive --format=tar.gz --prefix=nodebrowser/ -o "dist/nodebrowser-$TAG.tar.gz" HEAD -- . ':!.github'
+          tar -tzf "dist/nodebrowser-$TAG.tar.gz" > dist/content.txt
+          for f in app.js package.json package-lock.json lib/server.js lib/update/files.js; do grep -qx "nodebrowser/$f" dist/content.txt; done
+          (cd dist && sha256sum "nodebrowser-$TAG-o2switch.zip" > "nodebrowser-$TAG-o2switch.zip.sha256" \
+            && sha256sum "nodebrowser-$TAG.tar.gz" > "nodebrowser-$TAG.tar.gz.sha256")
+          # Release notes: the CHANGELOG section of this version.
+          node -e 'const v=process.argv[1];const t=require("fs").readFileSync("CHANGELOG.md","utf8");const m=t.split(/^## /m).find(s=>s.startsWith(v+" "));if(!m){console.error("CHANGELOG.md : section "+v+" absente");process.exit(1)}console.log(m.split("\n").slice(1).join("\n").trim()+"\n\n---\n**Mise à jour** : Réglages → Mises à jour → « Mettre à jour » (depuis la v0.2.0), ou automatiquement si l’option est activée.")' "${TAG#v}" > dist/notes.md
+
       - name: Publish GitHub release
         if: steps.version.outputs.publish == 'true'
         env:
@@ -86,4 +90,6 @@ jobs:
           gh release create "$TAG" \
             "dist/nodebrowser-$TAG-o2switch.zip" \
             "dist/nodebrowser-$TAG-o2switch.zip.sha256" \
-            --target "$GITHUB_SHA" --title "NodeBrowser $TAG" --generate-notes "${args[@]}"
+            "dist/nodebrowser-$TAG.tar.gz" \
+            "dist/nodebrowser-$TAG.tar.gz.sha256" \
+            --target "$GITHUB_SHA" --title "NodeBrowser $TAG" --notes-file dist/notes.md "${args[@]}"

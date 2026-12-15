@@ -1,9 +1,148 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NodeBrowser</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
-<body><header class="top"><div class="brand"><span class="logo">N</span><div>NodeBrowser<small>PRIVATE WEB WORKSPACE</small></div></div><div class="topright"><span id="status" class="pill">Connexion…</span><button id="logout" hidden>Déconnexion</button></div></header>
-<main id="login" class="login" hidden><div class="panel"><div class="eyebrow">ACCÈS PRIVÉ</div><h1>Votre espace de navigation.</h1><p>Connectez-vous pour accéder au moteur de lecture distant.</p><form id="login-form"><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" required><button class="primary">Se connecter</button></form><p id="login-error" role="alert"></p></div></main>
-<div id="workspace" hidden><div class="tabs"><div id="tab-list" role="tablist"></div><button id="new-tab" title="Nouvel onglet">＋</button></div>
-<div class="toolbar"><button id="back" title="Précédent">←</button><button id="forward" title="Suivant">→</button><button id="reload" title="Actualiser">↻</button><form id="address-form"><label class="sr" for="address">Adresse web</label><input id="address" placeholder="Saisir une adresse HTTPS…" autocomplete="off" required><button class="primary">Aller</button></form><button id="bookmark" title="Ajouter aux favoris">☆</button></div>
-<div class="layout"><aside><h2>ESPACE PRIVÉ</h2><button id="home">⌂ Accueil</button><button id="clear">Effacer les données locales</button><h2>FAVORIS</h2><div id="bookmarks"></div><h2>HISTORIQUE DE SESSION</h2><div id="history"></div><p class="note">Mode lecture. Aucun script distant, cookie tiers ou média intégré. Les favoris restent dans ce navigateur jusqu’à effacement.</p></aside>
-<section class="viewport"><div class="pagebar"><span id="page-title">Nouvel onglet</span><span class="pill">LITE ENGINE</span></div><div id="notice" role="status"></div><article id="page"><div class="welcome"><div class="eyebrow">VOTRE INTERNET, AUTREMENT</div><h1>Explorez le web.</h1><p>Un espace de lecture privé, léger et conçu pour l’hébergement mutualisé.</p></div></article></section></div></div>
-</body></html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1525">
+<title>NodeBrowser</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h4.5v-6h3v6H18V9.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5zM12 6v13.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.7 3.6 5.7 3.6 9s-1.1 6.3-3.6 9c-2.5-2.7-3.6-5.7-3.6-9S9.5 5.7 12 3z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+</svg>
+
+<main id="login" class="login" hidden>
+  <div class="login-card">
+    <div class="logo-big" aria-hidden="true"><svg><use href="#i-globe"/></svg></div>
+    <h1>NodeBrowser</h1>
+    <p class="muted">Votre navigateur web privé.</p>
+    <form id="login-form">
+      <label for="password">Mot de passe</label>
+      <input id="password" type="password" autocomplete="current-password" required autofocus>
+      <button class="btn primary wide">Se connecter</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </div>
+</main>
+
+<div id="browser" class="browser" hidden>
+  <header class="chrome">
+    <div class="tabstrip">
+      <div id="tabs" class="tabs" role="tablist" aria-label="Onglets"></div>
+      <button id="new-tab" class="icon-btn" title="Nouvel onglet (Alt+T)" aria-label="Nouvel onglet"><svg><use href="#i-plus"/></svg></button>
+    </div>
+    <div class="toolbar">
+      <button id="back" class="icon-btn" title="Précédent (Alt+←)" aria-label="Précédent"><svg><use href="#i-back"/></svg></button>
+      <button id="forward" class="icon-btn" title="Suivant (Alt+→)" aria-label="Suivant"><svg><use href="#i-forward"/></svg></button>
+      <button id="reload" class="icon-btn" title="Actualiser (Alt+R)" aria-label="Actualiser"><svg><use id="reload-icon" href="#i-reload"/></svg></button>
+      <button id="home" class="icon-btn hide-sm" title="Accueil" aria-label="Accueil"><svg><use href="#i-home"/></svg></button>
+      <form id="address-form" class="omnibox">
+        <svg id="secure" class="omni-icon"><use href="#i-search"/></svg>
+        <label class="sr" for="address">Adresse ou recherche</label>
+        <input id="address" type="text" inputmode="url" placeholder="Rechercher ou saisir une adresse" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <button id="bookmark" type="button" class="icon-btn small" title="Ajouter aux favoris" aria-label="Favori"><svg><use href="#i-star"/></svg></button>
+      </form>
+      <button id="reader" class="icon-btn" title="Mode lecture" aria-label="Mode lecture" aria-pressed="false"><svg><use href="#i-book"/></svg></button>
+      <button id="menu" class="icon-btn" title="Menu" aria-label="Menu"><svg><use href="#i-menu"/></svg><span id="badge" class="badge" hidden></span></button>
+    </div>
+    <nav id="bookmarks-bar" class="bookmarks-bar" aria-label="Favoris" hidden></nav>
+    <div id="progress" class="progress" hidden></div>
+  </header>
+  <section id="views" class="views"></section>
+
+  <aside id="panel" class="panel" hidden aria-label="Menu">
+    <div class="panel-head">
+      <div class="seg" role="tablist">
+        <button data-pane="bookmarks" class="active">Favoris</button>
+        <button data-pane="history">Historique</button>
+        <button data-pane="settings">Réglages<span id="badge2" class="dot" hidden></span></button>
+      </div>
+      <button id="panel-close" class="icon-btn" aria-label="Fermer"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="pane" data-pane="bookmarks"><div id="bookmark-list" class="list"></div></div>
+    <div class="pane" data-pane="history" hidden>
+      <div id="history-list" class="list"></div>
+      <button id="clear-history" class="btn">Effacer l’historique</button>
+    </div>
+    <div class="pane" data-pane="settings" hidden>
+      <section class="card">
+        <h3>Navigation</h3>
+        <label class="field">Moteur de recherche
+          <select id="search-engine">
+            <option value="ddg-html">DuckDuckGo (léger)</option>
+            <option value="ddg">DuckDuckGo</option>
+            <option value="google">Google</option>
+            <option value="bing">Bing</option>
+            <option value="qwant">Qwant</option>
+            <option value="startpage">Startpage</option>
+            <option value="brave">Brave Search</option>
+          </select>
+        </label>
+        <label class="check"><input id="show-bar" type="checkbox"> Afficher la barre de favoris</label>
+      </section>
+      <section class="card">
+        <h3>Moteur NodeBrowser</h3>
+        <p id="engine-state" class="muted"></p>
+        <label class="field">Domaines autorisés
+          <input id="engine-hosts" type="text" placeholder="* (tous) ou exemple.fr, *.exemple.org" spellcheck="false">
+        </label>
+        <div class="row"><button id="engine-toggle" class="btn primary">Activer</button><button id="engine-save" class="btn">Enregistrer les domaines</button></div>
+        <p id="engine-msg" class="muted small"></p>
+      </section>
+      <section class="card">
+        <h3>Mises à jour</h3>
+        <p id="update-versions" class="muted"></p>
+        <label class="check"><input id="update-auto" type="checkbox"> Mise à jour automatique <span class="muted small">(vérification toutes les 6 h)</span></label>
+        <div class="row">
+          <button id="update-check" class="btn">Rechercher</button>
+          <button id="update-start" class="btn primary" hidden>Mettre à jour</button>
+          <button id="update-undo" class="btn" hidden>Annuler la dernière mise à jour</button>
+        </div>
+        <p id="update-msg" class="muted small"></p>
+        <ol id="update-steps" class="steps"></ol>
+        <details id="update-notes-box" hidden><summary>Notes de version</summary><pre id="update-notes"></pre></details>
+      </section>
+      <section class="card">
+        <h3>Données</h3>
+        <div class="row"><button id="clear-all" class="btn">Effacer favoris, historique et onglets</button></div>
+        <div class="row"><button id="logout" class="btn danger">Se déconnecter</button></div>
+        <p id="version" class="muted small"></p>
+      </section>
+    </div>
+  </aside>
+  <div id="toast" class="toast" role="status" hidden></div>
+</div>
+
+<template id="start-template">
+  <div class="start">
+    <div class="start-inner">
+      <div class="logo-big" aria-hidden="true"><svg><use href="#i-globe"/></svg></div>
+      <h1>NodeBrowser</h1>
+      <form class="start-search">
+        <svg><use href="#i-search"/></svg>
+        <input type="search" placeholder="Rechercher sur le web ou saisir une adresse" aria-label="Recherche" autocomplete="off" enterkeyhint="search">
+      </form>
+      <div class="engine-off" hidden>Le moteur de navigation est désactivé. <button class="link open-settings">Ouvrir les réglages</button></div>
+      <div class="tiles"></div>
+    </div>
+  </div>
+</template>
+</body>
+</html>
