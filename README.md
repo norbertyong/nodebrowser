@@ -1,4 +1,4 @@
-# NodeBrowser — v0.3.0
+# NodeBrowser — v0.3.1
 
 Navigateur web privé hébergé sur votre propre serveur o2switch/cPanel. Vous ouvrez NodeBrowser dans votre navigateur habituel (ordinateur ou mobile) et vous naviguez sur le web : les pages sont chargées par votre serveur, puis affichées dans un onglet isolé. Node.js 22+, HTTP natif, sans framework ni compilation. Aucun Docker, VPS, Chromium, binaire système, base externe ou API payante.
 

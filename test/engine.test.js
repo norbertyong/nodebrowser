@@ -25,7 +25,7 @@ function upstreamServer() {
     if (u.pathname === '/echo') {
       const chunks = [];
       req.on('data', (c) => chunks.push(c));
-      return req.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ method: req.method, body: Buffer.concat(chunks).toString(), cookie: req.headers.cookie || '', origin: req.headers.origin || '', fwd: req.headers['x-forwarded-for'] || '', custom: req.headers['x-csrf-token'] || '' })); });
+      return req.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json', 'X-Chatnet': '1', 'X-Total-Count': '42', 'Clear-Site-Data': '"*"', 'Strict-Transport-Security': 'max-age=1', Link: '</x.css>; rel=preload', 'Access-Control-Allow-Origin': 'https://evil.example' }); res.end(JSON.stringify({ method: req.method, body: Buffer.concat(chunks).toString(), cookie: req.headers.cookie || '', origin: req.headers.origin || '', fwd: req.headers['x-forwarded-for'] || '', custom: req.headers['x-csrf-token'] || '' })); });
     }
     if (u.pathname === '/style.css') {
       res.writeHead(200, { 'Content-Type': 'text/css', 'Content-Encoding': 'gzip' });
@@ -262,4 +262,16 @@ test('site cookies persist encrypted across restarts; logouts reach every worker
   const c2 = login.headers.get('set-cookie').split(';')[0];
   const cleared = await fetch(base2 + '/api/cookies/clear', { method: 'POST', headers: { cookie: c2, Origin: ORIGIN, 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.json());
   assert.equal(cleared.cookies.cookies, 0);
+});
+
+test('custom response headers of the site reach page scripts; dangerous ones do not', async (t) => {
+  const { p, site, cookie } = await setup(t);
+  const r = await fetch(p(site + '/echo'), { headers: { cookie, origin: 'null' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('x-chatnet'), '1');
+  assert.equal(r.headers.get('x-total-count'), '42');
+  assert.match(r.headers.get('access-control-expose-headers'), /\bx-chatnet\b/);
+  assert.equal(r.headers.get('access-control-allow-origin'), 'null');
+  for (const k of ['clear-site-data', 'strict-transport-security', 'link']) assert.equal(r.headers.get(k), null, k);
+  assert.match(r.headers.get('content-security-policy'), /^sandbox/);
 });
